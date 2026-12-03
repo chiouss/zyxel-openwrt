@@ -121,7 +121,7 @@ jobs:
   build:
     needs: patches
     if: needs.patches.outputs.ok == 'true' && needs.patches.outputs.pushed != 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 360
     strategy:
       fail-fast: false
