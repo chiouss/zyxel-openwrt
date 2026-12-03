@@ -180,15 +180,28 @@ jobs:
         # BUILD_LOG keeps each package's full output in openwrt/logs, so a
         # failure needs no slow "-j1 V=s" rerun, whose output also swamped
         # the runner's log stream.
+        #
+        # The steps of "make world" run one after another. "make world" runs
+        # buildinfo (which rebuilds scripts/config/conf and runs diffconfig)
+        # alongside target/compile and package/compile, and twice
+        # package/libs/toolchain then found no libgcc_s in the toolchain
+        # directory right after it.
         run: |
-          if ! make -C openwrt -j"$(nproc)" BUILD_LOG=1; then
-            grep -rlE "\*\*\* .*Error [0-9]+" openwrt/logs | while read -r f; do
-              echo "::group::$f"
-              tail -n 80 "$f"
+          for t in tools/install toolchain/install buildinfo target/compile package/compile \
+                   package/install target/install package/index json_overview_image_info checksum; do
+            echo "### make $t"
+            if ! make -C openwrt -j"$(nproc)" BUILD_LOG=1 "$t"; then
+              grep -rlE "^make\[[0-9]+\]: \*\*\* .*Error [0-9]+" openwrt/logs | while read -r f; do
+                echo "::group::$f"
+                tail -n 80 "$f"
+                echo "::endgroup::"
+              done
+              echo "::group::Toolchain libraries"
+              ls -la openwrt/staging_dir/toolchain-*/lib/ || true
               echo "::endgroup::"
-            done
-            exit 1
-          fi
+              exit 1
+            fi
+          done
 
       - uses: actions/upload-artifact@v4
         if: failure()
