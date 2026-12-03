@@ -107,7 +107,7 @@ jobs:
           echo "pushed=true" >> "$GITHUB_OUTPUT"
           echo "Pushed $(git rev-parse --short HEAD), verifying it in a new run" >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: report
@@ -209,7 +209,7 @@ jobs:
             fi
           done
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: logs-${{ matrix.profile }}
@@ -224,7 +224,7 @@ jobs:
             -exec cp {} "$out/" \;
           ls -l "$out"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.profile }}
           path: ${{ runner.temp }}/images/
@@ -236,7 +236,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/status"
           echo "${{ job.status }}" > "$RUNNER_TEMP/status/${{ matrix.profile }}"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: status-${{ matrix.profile }}
@@ -248,7 +248,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: results
           pattern: "{report,status-*}"
