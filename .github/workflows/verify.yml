@@ -56,7 +56,7 @@ jobs:
           echo "OPENWRT_WORK=$RUNNER_TEMP/work" >> "$GITHUB_ENV"
           echo "REPORT_FILE=$RUNNER_TEMP/report/report.md" >> "$GITHUB_ENV"
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.SHA }}
 
@@ -150,7 +150,7 @@ jobs:
             g++-multilib gettext git libncurses-dev libssl-dev python3-setuptools python3-yaml \
             rsync swig unzip zlib1g-dev file wget
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.SHA }}
 
