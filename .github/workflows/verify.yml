@@ -212,7 +212,7 @@ jobs:
 
   report:
     needs: [patches, build]
-    if: always() && needs.patches.outputs.pushed != 'true' && needs.patches.result != 'cancelled'
+    if: ${{ !cancelled() && needs.patches.outputs.pushed != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
