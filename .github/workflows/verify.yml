@@ -177,12 +177,25 @@ jobs:
         run: make -C openwrt -j"$(nproc)" download
 
       - name: Build
+        # BUILD_LOG keeps each package's full output in openwrt/logs, so a
+        # failure needs no slow "-j1 V=s" rerun, whose output also swamped
+        # the runner's log stream.
         run: |
-          if ! make -C openwrt -j"$(nproc)"; then
-            echo "::group::Failing step again with -j1 V=s"
-            make -C openwrt -j1 V=s
-            echo "::endgroup::"
+          if ! make -C openwrt -j"$(nproc)" BUILD_LOG=1; then
+            grep -rlE "\*\*\* .*Error [0-9]+" openwrt/logs | while read -r f; do
+              echo "::group::$f"
+              tail -n 80 "$f"
+              echo "::endgroup::"
+            done
+            exit 1
           fi
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: logs-${{ matrix.profile }}
+          path: openwrt/logs/
+          retention-days: 14
 
       - name: Collect the images
         run: |
