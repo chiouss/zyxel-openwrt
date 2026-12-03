@@ -182,15 +182,21 @@ jobs:
         # the runner's log stream.
         #
         # The steps of "make world" run one after another. "make world" runs
-        # buildinfo (which rebuilds scripts/config/conf and runs diffconfig)
-        # alongside target/compile and package/compile, and twice
-        # package/libs/toolchain then found no libgcc_s in the toolchain
-        # directory right after it.
+        # buildinfo alongside target/compile and package/compile; buildinfo
+        # rebuilt scripts/config/conf, which touches tmp/.build, and with
+        # CONFIG_BUILDBOT that re-runs toolchain/Makefile's .ver_check rule,
+        # which deletes the toolchain and staging_dir on a mismatch. Twice
+        # package/libs/toolchain then found no libgcc_s right after it.
         run: |
+          # The final "make world" only finds everything built and runs the
+          # remaining steps (package index, profiles.json, checksums) the way
+          # it expects: one at a time, without the parallel make flags.
           for t in tools/install toolchain/install buildinfo target/compile package/compile \
-                   package/install target/install package/index json_overview_image_info checksum; do
+                   package/install target/install world; do
             echo "### make $t"
-            if ! make -C openwrt -j"$(nproc)" BUILD_LOG=1 "$t"; then
+            jobs=-j"$(nproc)"
+            [ "$t" = world ] && jobs=-j1
+            if ! make -C openwrt "$jobs" BUILD_LOG=1 "$t"; then
               grep -rlE "^make\[[0-9]+\]: \*\*\* .*Error [0-9]+" openwrt/logs | while read -r f; do
                 echo "::group::$f"
                 tail -n 80 "$f"
