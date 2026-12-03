@@ -12,9 +12,14 @@ name: Verify
 # 3. Build every device profile (build.yml) and keep the images as run
 #    artifacts.
 # 4. Post the results as a pull request comment.
+#
+# Closing (or merging) the pull request starts a run that does nothing but
+# cancel the one still in progress (concurrency below), so no results are
+# posted after the pull request is closed.
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
     paths:
       - config.yml
       - build.py
@@ -45,6 +50,7 @@ env:
 
 jobs:
   patches:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
@@ -129,7 +135,7 @@ jobs:
 
   report:
     needs: [patches, build]
-    if: ${{ !cancelled() && needs.patches.outputs.pushed != 'true' }}
+    if: ${{ !cancelled() && github.event.action != 'closed' && needs.patches.outputs.pushed != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
