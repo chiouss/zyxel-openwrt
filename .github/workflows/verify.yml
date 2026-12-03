@@ -162,7 +162,7 @@ jobs:
           ./build.py --clone
 
       - name: Cache the source downloads
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: openwrt/dl
           key: dl-${{ needs.patches.outputs.revision }}-${{ matrix.profile }}
