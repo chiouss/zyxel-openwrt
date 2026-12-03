@@ -49,10 +49,13 @@ jobs:
       ok: ${{ steps.check.outputs.ok }}
       pushed: ${{ steps.push.outputs.pushed }}
       revision: ${{ steps.rev.outputs.new }}
-    env:
-      OPENWRT_WORK: ${{ runner.temp }}/work
-      REPORT_FILE: ${{ runner.temp }}/report/report.md
     steps:
+      # The runner context isn't available in a job's env.
+      - name: Set up the work paths
+        run: |
+          echo "OPENWRT_WORK=$RUNNER_TEMP/work" >> "$GITHUB_ENV"
+          echo "REPORT_FILE=$RUNNER_TEMP/report/report.md" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v4
         with:
           ref: ${{ env.SHA }}
