@@ -90,31 +90,6 @@ To move to a newer 25.12 release, change `revision` in `config.yml`, run
 compare `profiles/release.yml` with its `config.buildinfo`, including
 `CONFIG_VERSION_REPO`.
 
-## New releases and CI
-
-[Renovate](https://docs.renovatebot.com/) (`renovate.json`) watches the
-OpenWrt tags and opens a pull request that moves `revision` in `config.yml`
-to each new point release of the pinned series (`v25.12.N`; release
-candidates and new series are left out).
-
-`.github/workflows/verify.yml` runs on every pull request that touches the
-release, patches, profiles, feeds or `build.py`:
-
-1. On a release bump, it updates the feed revisions in
-   `profiles/openwrt-feeds.yml` from the release's `feeds.buildinfo` and
-   `CONFIG_VERSION_REPO` in `profiles/release.yml`, regenerates the patch
-   series on the new tag (`build.py --update`) and commits that to the
-   pull request branch.
-2. It applies the patch series to the release like `build.py` does.
-3. It builds every device profile and keeps the images as artifacts of the
-   run for 30 days.
-4. It comments on the pull request with the results, per patch and per
-   device, and the release's `config.buildinfo` changes to compare with
-   `profiles/release.yml`.
-
-Running the workflow by hand from the Actions tab builds a branch without
-a pull request.
-
 ## License
 
 `build.py` is derived from wlan-ap's `setup.py` and `gen_config.py` and
