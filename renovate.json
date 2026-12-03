@@ -23,6 +23,12 @@
       "allowedVersions": "/^v25\\.12\\.\\d+$/",
       "commitMessageTopic": "OpenWrt",
       "labels": ["openwrt-release"]
+    },
+    {
+      "description": "Keep the build runner on Ubuntu 24.04, where OpenWrt 25.12 is known to build; a new host OS only brings new host compiler and Python versions",
+      "matchDatasources": ["github-runners"],
+      "matchPackageNames": ["ubuntu"],
+      "enabled": false
     }
   ]
 }
