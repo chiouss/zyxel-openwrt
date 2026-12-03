@@ -1,0 +1,28 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "enabledManagers": ["custom.regex", "github-actions"],
+  "assignees": ["chiouss"],
+  "reviewers": ["chiouss"],
+  "gitIgnoredAuthors": ["41898282+github-actions[bot]@users.noreply.github.com"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "OpenWrt release the patch series applies to",
+      "managerFilePatterns": ["/^config\\.yml$/"],
+      "matchStrings": ["\\nrevision:\\s*(?<currentValue>v\\S+)"],
+      "depNameTemplate": "openwrt/openwrt",
+      "datasourceTemplate": "github-tags",
+      "versioningTemplate": "loose"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Point releases of the pinned series only; moving to a new series also needs a new patch folder",
+      "matchDepNames": ["openwrt/openwrt"],
+      "allowedVersions": "/^v25\\.12\\.\\d+$/",
+      "commitMessageTopic": "OpenWrt",
+      "labels": ["openwrt-release"]
+    }
+  ]
+}

@@ -1,0 +1,255 @@
+name: Verify
+
+# Runs on pull requests, including the ones Renovate opens when OpenWrt tags
+# a new point release (renovate.json):
+#
+# 1. When the PR moves config.yml to another release, make the feed
+#    revisions and release.yml follow it (from its feeds.buildinfo).
+# 2. Apply the patch series to the release like build.py does. On a release
+#    bump, commit the regenerated series (build.py --update) as well.
+#    A commit pushed here doesn't start workflows, so the run then starts
+#    itself again on the new commit and stops.
+# 3. Build every device profile and keep the images as run artifacts.
+# 4. Post the results as a pull request comment.
+
+on:
+  pull_request:
+    paths:
+      - config.yml
+      - build.py
+      - "patches-*/**"
+      - "profiles/**"
+      - "feeds/**"
+      - ".github/scripts/**"
+      - ".github/workflows/verify.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: verify-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+env:
+  SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+  BRANCH: ${{ github.head_ref || github.ref_name }}
+  BASE: ${{ github.event.pull_request.base.ref || github.event.repository.default_branch }}
+  # Pull requests from forks get a read-only token: no commits, no comment.
+  SAME_REPO: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  patches:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      ok: ${{ steps.check.outputs.ok }}
+      pushed: ${{ steps.push.outputs.pushed }}
+      revision: ${{ steps.rev.outputs.new }}
+    env:
+      OPENWRT_WORK: ${{ runner.temp }}/work
+      REPORT_FILE: ${{ runner.temp }}/report/report.md
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
+
+      - name: Compare the release with ${{ env.BASE }}
+        id: rev
+        run: |
+          git fetch -q --depth 1 origin "$BASE"
+          old=$(git show FETCH_HEAD:config.yml | sed -n 's/^revision:[[:space:]]*//p')
+          new=$(sed -n 's/^revision:[[:space:]]*//p' config.yml)
+          echo "OpenWrt release: $old on $BASE, $new here"
+          echo "old=$old" >> "$GITHUB_OUTPUT"
+          echo "new=$new" >> "$GITHUB_OUTPUT"
+
+      - name: Follow the release in the feeds and release.yml
+        if: steps.rev.outputs.old != steps.rev.outputs.new
+        run: python3 .github/scripts/openwrt_release.py sync "${{ steps.rev.outputs.old }}"
+
+      - name: Apply the patches
+        id: check
+        run: |
+          if python3 .github/scripts/openwrt_release.py check-patches "${{ steps.rev.outputs.old }}"; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+          cat "$REPORT_FILE" >> "$GITHUB_STEP_SUMMARY"
+          # Without a release bump, check the series as committed.
+          if [ "${{ steps.rev.outputs.old }}" = "${{ steps.rev.outputs.new }}" ]; then
+            git checkout -- 'patches-*'
+          fi
+
+      - name: Commit the follow-up changes
+        id: push
+        if: env.SAME_REPO == 'true'
+        run: |
+          git add -A config.yml profiles 'patches-*'
+          if git diff --cached --quiet; then
+            echo "Nothing to commit"
+            exit 0
+          fi
+          git diff --cached --stat
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "Follow OpenWrt ${{ steps.rev.outputs.new }} in the feeds, release.yml and patches" \
+            -m "Feed revisions from the release's feeds.buildinfo, patch series regenerated on the new tag (build.py --update)."
+          git push origin "HEAD:refs/heads/$BRANCH"
+          gh workflow run verify.yml --ref "$BRANCH"
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+          echo "Pushed $(git rev-parse --short HEAD), verifying it in a new run" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: report
+          path: ${{ runner.temp }}/report/
+          if-no-files-found: ignore
+
+      - name: Fail when patches need work
+        if: steps.check.outputs.ok != 'true' && steps.push.outputs.pushed != 'true'
+        run: exit 1
+
+  build:
+    needs: patches
+    if: needs.patches.outputs.ok == 'true' && needs.patches.outputs.pushed != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        profile:
+          - zyxel_nwa110ax
+          - zyxel_nwa1123acv3
+          - zyxel_nwa210ax
+          - zyxel_nwa220ax-6e
+          - zyxel_wac500h
+          - zyxel_wax300h
+          - zyxel_wax640s-6e
+          - zyxel_wax650s
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift
+          sudo docker image prune -af >/dev/null || true
+          df -h /
+
+      - name: Install the build prerequisites
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq build-essential clang flex bison g++ gawk gcc-multilib \
+            g++-multilib gettext git libncurses-dev libssl-dev python3-setuptools python3-yaml \
+            rsync swig unzip zlib1g-dev file wget
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
+
+      - name: Clone OpenWrt and apply the patches
+        run: ./build.py --clone
+
+      - name: Cache the source downloads
+        uses: actions/cache@v4
+        with:
+          path: openwrt/dl
+          key: dl-${{ needs.patches.outputs.revision }}-${{ matrix.profile }}
+          restore-keys: |
+            dl-${{ needs.patches.outputs.revision }}-
+            dl-
+
+      - name: Configure
+        run: ./build.py --setup ${{ matrix.profile }}
+
+      - name: Download sources
+        run: make -C openwrt -j"$(nproc)" download
+
+      - name: Build
+        run: |
+          if ! make -C openwrt -j"$(nproc)"; then
+            echo "::group::Failing step again with -j1 V=s"
+            make -C openwrt -j1 V=s
+            echo "::endgroup::"
+          fi
+
+      - name: Collect the images
+        run: |
+          out=$RUNNER_TEMP/images
+          mkdir -p "$out"
+          find openwrt/bin/targets -mindepth 3 -maxdepth 3 -type f ! -name 'kernel-debug*' \
+            -exec cp {} "$out/" \;
+          ls -l "$out"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.profile }}
+          path: ${{ runner.temp }}/images/
+          retention-days: 30
+
+      - name: Record the result
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/status"
+          echo "${{ job.status }}" > "$RUNNER_TEMP/status/${{ matrix.profile }}"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: status-${{ matrix.profile }}
+          path: ${{ runner.temp }}/status/
+
+  report:
+    needs: [patches, build]
+    if: always() && needs.patches.outputs.pushed != 'true' && needs.patches.result != 'cancelled'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: results
+          pattern: "{report,status-*}"
+          merge-multiple: true
+
+      - name: Comment on the pull request
+        if: env.SAME_REPO == 'true'
+        run: |
+          run_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          {
+            echo "## Verify \`${SHA:0:8}\`"
+            echo
+            if [ "${{ needs.patches.outputs.ok }}" = "true" ]; then
+              echo "| Device | Build |"
+              echo "|---|---|"
+              for p in zyxel_nwa110ax zyxel_nwa1123acv3 zyxel_nwa210ax zyxel_nwa220ax-6e \
+                       zyxel_wac500h zyxel_wax300h zyxel_wax640s-6e zyxel_wax650s; do
+                s=$(cat "results/$p" 2>/dev/null || echo "not run")
+                case "$s" in success) s="✅ built";; failure) s="❌ failed";; esac
+                echo "| \`$p\` | $s |"
+              done
+              echo
+              echo "Images are the artifacts of [this run]($run_url) (kept 30 days)."
+            else
+              echo "❌ Patches don't apply, nothing was built. Details in [the run]($run_url)."
+            fi
+            echo
+            cat results/report.md 2>/dev/null || true
+          } > comment.md
+
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            pr="${{ github.event.pull_request.number }}"
+          else
+            pr=$(gh api "repos/${{ github.repository }}/pulls?head=${{ github.repository_owner }}:$BRANCH&state=open" --jq '.[0].number // empty')
+          fi
+          if [ -z "$pr" ]; then
+            echo "No open pull request for $BRANCH"
+            cat comment.md >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # A new comment each time, so the result shows up as a notification.
+          gh api "repos/${{ github.repository }}/issues/$pr/comments" -F body=@comment.md >/dev/null
+          echo "Commented on #$pr"
