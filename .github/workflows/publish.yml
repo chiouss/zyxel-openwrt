@@ -1,0 +1,121 @@
+name: Publish
+
+# After a merge to main that changes what goes into the images (release,
+# build.py, patches, profiles, feeds), build every device profile
+# (build.yml), publish the images as a GitHub release and update the
+# download page on GitHub Pages. Changes to the workflows or scripts alone
+# don't publish; run this workflow by hand for that. Only a run where all
+# devices built publishes anything. A newer merge cancels a run still in
+# progress.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - config.yml
+      - build.py
+      - "patches-*/**"
+      - "profiles/**"
+      - "feeds/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish
+  cancel-in-progress: true
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+    with:
+      sha: ${{ github.sha }}
+      retention-days: 7
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+          pattern: zyxel_*
+
+      - name: Name the release
+        id: tag
+        run: |
+          revision=$(sed -n 's/^revision:[[:space:]]*//p' config.yml)
+          tag="$revision-$(date -u +%Y%m%d)-${GITHUB_SHA::7}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+
+      - name: Collect the images
+        run: |
+          # Keep each device's own files: the manifest and buildinfo files
+          # are per subtarget and would collide between devices.
+          mkdir release
+          for dir in artifacts/*/; do
+            profile=$(basename "$dir")
+            find "$dir" -maxdepth 1 -type f -name "*${profile}*" ! -name '*.manifest' \
+              -exec cp {} release/ \;
+          done
+          (cd release && sha256sum -- * > sha256sums)
+          ls -l release
+
+      - name: Create the release
+        run: |
+          tag="${{ steps.tag.outputs.tag }}"
+          {
+            echo "Images for OpenWrt \`${{ steps.tag.outputs.revision }}\` with this overlay at ${GITHUB_SHA::7}."
+            echo
+            echo "| Device | Images |"
+            echo "|---|---|"
+            for f in profiles/zyxel_*.yml; do
+              profile=$(basename "$f" .yml)
+              model=$(sed -n 's/^description: Build image for the //p' "$f")
+              files=$(cd release && ls -- *"$profile"* | sed 's/.*/`&`/' | paste -sd ' ' -)
+              echo "| $model | $files |"
+            done
+            echo
+            echo "Check the downloads against \`sha256sums\`. Flash a sysupgrade image from"
+            echo "OpenWrt, or a factory image from the stock firmware."
+          } > notes.md
+          gh release create "$tag" release/* --target "$GITHUB_SHA" \
+            --title "OpenWrt ${{ steps.tag.outputs.revision }} ($(date -u +%Y-%m-%d), ${GITHUB_SHA::7})" \
+            --notes-file notes.md
+
+  pages:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Write the download page
+        run: python3 .github/scripts/pages_index.py site
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4
