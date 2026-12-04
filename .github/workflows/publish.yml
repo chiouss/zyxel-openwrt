@@ -7,6 +7,10 @@ name: Publish
 # don't publish; run this workflow by hand for that. Only a run where all
 # devices built publishes anything. A newer merge cancels a run still in
 # progress.
+#
+# When the merged tree is exactly the tree the pull request's Verify run
+# built (the branch was up to date with main), its images are published
+# instead of building the same tree again. Otherwise everything is built.
 
 on:
   push:
@@ -27,18 +31,70 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  reuse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    outputs:
+      run-id: ${{ steps.find.outputs.run-id }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Find a Verify run that built this tree
+        id: find
+        run: |
+          tree=$(gh api "repos/$REPO/commits/$GITHUB_SHA" --jq .commit.tree.sha)
+          pr=$(gh api "repos/$REPO/commits/$GITHUB_SHA/pulls" \
+            --jq '[.[] | select(.merged_at != null)][0] | "\(.number) \(.head.sha)"' || true)
+          if [ -z "$pr" ] || [ "$pr" = "null null" ]; then
+            echo "No merged pull request for $GITHUB_SHA, building"
+            exit 0
+          fi
+          read -r number head <<< "$pr"
+          head_tree=$(gh api "repos/$REPO/commits/$head" --jq .commit.tree.sha)
+          if [ "$head_tree" != "$tree" ]; then
+            echo "#$number's head ${head::7} differs from $GITHUB_SHA (main moved on), building"
+            exit 0
+          fi
+          profiles=$(cd profiles && ls zyxel_*.yml | sed 's/\.yml$//')
+          for run in $(gh api "repos/$REPO/actions/workflows/verify.yml/runs?head_sha=$head&status=success&per_page=20" \
+                         --jq '.workflow_runs[].id'); do
+            have=$(gh api "repos/$REPO/actions/runs/$run/artifacts?per_page=100" \
+              --jq '.artifacts[] | select(.expired | not) | .name')
+            missing=$(comm -23 <(sort <<< "$profiles") <(sort <<< "$have"))
+            if [ -z "$missing" ]; then
+              echo "Reusing the images of Verify run $run (#$number at ${head::7})"
+              echo "run-id=$run" >> "$GITHUB_OUTPUT"
+              echo "Images from [Verify run $run](${{ github.server_url }}/$REPO/actions/runs/$run) of #$number" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          done
+          echo "No Verify run of ${head::7} with all images, building"
+
   build:
+    needs: reuse
+    if: needs.reuse.outputs.run-id == ''
     uses: ./.github/workflows/build.yml
     with:
       sha: ${{ github.sha }}
       retention-days: 7
 
   release:
-    needs: build
+    needs: [reuse, build]
+    if: >-
+      !cancelled() && (needs.build.result == 'success' ||
+      (needs.build.result == 'skipped' && needs.reuse.outputs.run-id != ''))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: write
+      actions: read
     env:
       GH_TOKEN: ${{ github.token }}
     outputs:
@@ -46,10 +102,21 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v8
+      - name: Download the images built here
+        if: needs.reuse.outputs.run-id == ''
+        uses: actions/download-artifact@v8
         with:
           path: artifacts
           pattern: zyxel_*
+
+      - name: Download the images of the Verify run
+        if: needs.reuse.outputs.run-id != ''
+        uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+          pattern: zyxel_*
+          run-id: ${{ needs.reuse.outputs.run-id }}
+          github-token: ${{ github.token }}
 
       - name: Name the release
         id: tag
