@@ -189,26 +189,11 @@ jobs:
 
   pages:
     needs: release
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # The release job runs after a skipped build job (images reused), and a
+    # job whose dependencies include a skipped job is skipped by default.
+    if: ${{ !cancelled() && needs.release.result == 'success' }}
     permissions:
       contents: read
       pages: write
       id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    env:
-      GH_TOKEN: ${{ github.token }}
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Write the download page
-        run: python3 .github/scripts/pages_index.py site
-
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: site
-
-      - id: deploy
-        uses: actions/deploy-pages@v5
+    uses: ./.github/workflows/pages.yml
