@@ -21,11 +21,28 @@ base_dir = Path(__file__).resolve().parents[2]
 repo = os.environ.get("GITHUB_REPOSITORY", "chiouss/zyxel-openwrt")
 
 
+def readme_models():
+    """Map each model in the README's list to how it names it, e.g.
+    "nwa1123acv3" to "NWA1123ACv3/WAC500"."""
+    text = (base_dir / "README.md").read_text()
+    m = re.search(r"supported models:\n((?:- .*\n)+)", text)
+    names = {}
+    for line in (m.group(1).splitlines() if m else []):
+        for name in line.split(":", 1)[-1].split(","):
+            name = name.strip()
+            names[name.split("/")[0].lower()] = name
+    return names
+
+
 def devices():
+    names = readme_models()
     out = []
     for f in sorted((base_dir / "profiles").glob("zyxel_*.yml")):
-        m = re.search(r"^description: Build image for the (.+)$", f.read_text(), re.M)
-        out.append((f.stem, m.group(1) if m else f.stem))
+        model = f.stem.removeprefix("zyxel_")
+        if model not in names:
+            m = re.search(r"^description: Build image for the (?:Zyxel )?(.+)$", f.read_text(), re.M)
+            names[model] = m.group(1) if m else model
+        out.append((f.stem, names[model]))
     return out
 
 
