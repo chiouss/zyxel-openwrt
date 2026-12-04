@@ -8,9 +8,9 @@ name: Publish
 # devices built publishes anything. A newer merge cancels a run still in
 # progress.
 #
-# When the merged tree is exactly the tree the pull request's Verify run
-# built (the branch was up to date with main), its images are published
-# instead of building the same tree again. Otherwise everything is built.
+# When the files that go into the images (the paths above) are the same as
+# in the commit the pull request's Verify run built, its images are
+# published instead of building them again. Otherwise everything is built.
 
 on:
   push:
@@ -49,7 +49,6 @@ jobs:
       - name: Find a Verify run that built this tree
         id: find
         run: |
-          tree=$(gh api "repos/$REPO/commits/$GITHUB_SHA" --jq .commit.tree.sha)
           pr=$(gh api "repos/$REPO/commits/$GITHUB_SHA/pulls" \
             --jq '[.[] | select(.merged_at != null)][0] | "\(.number) \(.head.sha)"' || true)
           if [ -z "$pr" ] || [ "$pr" = "null null" ]; then
@@ -57,9 +56,12 @@ jobs:
             exit 0
           fi
           read -r number head <<< "$pr"
-          head_tree=$(gh api "repos/$REPO/commits/$head" --jq .commit.tree.sha)
-          if [ "$head_tree" != "$tree" ]; then
-            echo "#$number's head ${head::7} differs from $GITHUB_SHA (main moved on), building"
+          # Only the files that go into the images need to match: main may
+          # have moved on with workflow or README changes in the meantime.
+          git fetch -q --depth 1 origin "refs/pull/$number/head"
+          if ! git diff --quiet "$head" "$GITHUB_SHA" -- config.yml build.py 'patches-*' profiles feeds; then
+            echo "#$number's head ${head::7} has other image inputs than $GITHUB_SHA, building"
+            git diff --stat "$head" "$GITHUB_SHA" -- config.yml build.py 'patches-*' profiles feeds
             exit 0
           fi
           profiles=$(cd profiles && ls zyxel_*.yml | sed 's/\.yml$//')
