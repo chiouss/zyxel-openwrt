@@ -113,7 +113,7 @@ jobs:
       - name: Write the download page
         run: python3 .github/scripts/pages_index.py site
 
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
 
