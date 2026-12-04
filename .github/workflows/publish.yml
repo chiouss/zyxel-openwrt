@@ -176,14 +176,9 @@ jobs:
           {
             echo "Images for OpenWrt \`${{ steps.tag.outputs.revision }}\` with this overlay at ${target::7}."
             echo
-            echo "| Device | Images |"
-            echo "|---|---|"
-            for f in profiles/zyxel_*.yml; do
-              profile=$(basename "$f" .yml)
-              model=$(sed -n 's/^description: Build image for the //p' "$f")
-              files=$(cd release && ls -- *"$profile"* | sed 's/.*/`&`/' | paste -sd ' ' -)
-              echo "| $model | $files |"
-            done
+            # The supported models, as the README lists them.
+            echo "Supported models:"
+            sed -n '/supported models:$/,/^$/{/^- /p}' README.md
             echo
             echo "Check the downloads against \`sha256sums\`. Flash a sysupgrade image from"
             echo "OpenWrt, or a factory image from the stock firmware."
