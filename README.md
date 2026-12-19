@@ -86,7 +86,7 @@ add commits there, then regenerate the series:
 To move to a newer 25.12 release, change `revision` in `config.yml`, run
 `./build.py --rebase`, resolve any conflicts in `openwrt/` and run
 `./build.py --update`. Update the feed revisions in
-`profiles/openwrt-feeds.yml` to match that release's `feeds.buildinfo`, and
+`profiles/openwrt-feeds.yml` to match the tag's `feeds.conf.default`, and
 compare `profiles/release.yml` with its `config.buildinfo`, including
 `CONFIG_VERSION_REPO`.
 

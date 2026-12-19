@@ -3,9 +3,9 @@
 
 sync [OLD]            make the feed revisions in profiles/openwrt-feeds.yml
                       and the release in profiles/release.yml follow the
-                      revision in config.yml, from that release's
-                      feeds.buildinfo; with OLD, also diff its
-                      config.buildinfo against OLD's
+                      revision in config.yml, from the feeds.conf.default
+                      the release tag pins; with OLD, also diff the
+                      release's config.buildinfo against OLD's
 check-patches [OLD]   apply the patch series to config.yml's revision the way
                       build.py does, regenerate it when everything applies
                       and write a Markdown report; OLD is the release the
@@ -20,6 +20,7 @@ import os
 import re
 import subprocess
 import sys
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -68,13 +69,24 @@ def buildinfo(tag, name):
     return fetch(f"{downloads}/{tag.lstrip('v')}/{buildinfo_target}/{name}")
 
 
+def feeds_conf(tag):
+    # A release tag pins every feed in feeds.conf.default, the same
+    # revisions its feeds.buildinfo lists later. The tag comes days before
+    # downloads.openwrt.org has the release, and Renovate bumps on the tag.
+    repo = re.sub(r"\.git$", "", config()["repo"])
+    m = re.match(r"https://github\.com/([^/]+/[^/]+)$", repo)
+    if not m:
+        die(f"can't read feeds.conf.default from {repo}")
+    return fetch(f"https://raw.githubusercontent.com/{m.group(1)}/{tag}/feeds.conf.default")
+
+
 def sync(old=None):
     tag = config()["revision"]
     ver = tag.lstrip("v")
 
-    # feeds.buildinfo: "src-git packages https://...packages.git^<sha>"
+    # "src-git packages https://...packages.git^<sha>"
     revs = {}
-    for line in buildinfo(tag, "feeds.buildinfo").splitlines():
+    for line in feeds_conf(tag).splitlines():
         m = re.match(r"src-git\S*\s+(\S+)\s+\S+\^([0-9a-f]{40})", line)
         if m:
             revs[m.group(1)] = m.group(2)
@@ -82,14 +94,14 @@ def sync(old=None):
     names = re.findall(r"^\s+- name:\s*(\S+)", text, re.M)
     missing = [n for n in names if n not in revs]
     if missing:
-        die(f"feeds.buildinfo of {tag} has no revision for {', '.join(missing)}")
+        die(f"feeds.conf.default of {tag} pins no revision for {', '.join(missing)}")
     for n in names:
         text = re.sub(
             rf"(- name:\s*{re.escape(n)}\n(?:[ \t]+\w+:.*\n)*?[ \t]+revision:\s*)[0-9a-f]{{40}}",
             rf"\g<1>{revs[n]}",
             text,
         )
-    text = re.sub(r"v[\d.]+ feeds\.buildinfo", f"v{ver} feeds.buildinfo", text)
+    text = re.sub(r"v[\d.]+ feeds\.(buildinfo|conf\.default)", f"v{ver} feeds.conf.default", text)
     feeds_file.write_text(text)
 
     text = release_file.read_text()
@@ -101,11 +113,20 @@ def sync(old=None):
     # The release config may have changed in ways release.yml has to follow.
     work.mkdir(parents=True, exist_ok=True)
     diff = []
+    missing = work / "config-diff-missing.txt"
+    missing.unlink(missing_ok=True)
     if old and old != tag:
-        a = buildinfo(old, "config.buildinfo").splitlines()
-        b = buildinfo(tag, "config.buildinfo").splitlines()
-        diff = list(difflib.unified_diff(a, b, f"{old} config.buildinfo", f"{tag} config.buildinfo", lineterm=""))
-        print(f"config.buildinfo {old} -> {tag}: {len(diff)} diff lines")
+        try:
+            a = buildinfo(old, "config.buildinfo").splitlines()
+            b = buildinfo(tag, "config.buildinfo").splitlines()
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                raise
+            print(f"config.buildinfo not published yet: {e.url}")
+            missing.write_text(f"{e.url}\n")
+        else:
+            diff = list(difflib.unified_diff(a, b, f"{old} config.buildinfo", f"{tag} config.buildinfo", lineterm=""))
+            print(f"config.buildinfo {old} -> {tag}: {len(diff)} diff lines")
     (work / "config-diff.txt").write_text("\n".join(diff) + "\n" if diff else "")
 
 
@@ -178,6 +199,16 @@ def check_patches(old=None):
         ]
     lines += ["<details><summary>Patches</summary>", "", "| Patch | Result |", "|---|---|"]
     lines += [f"| `{n}` | {s} |" for n, s in rows] + ["", "</details>"]
+    missing = work / "config-diff-missing.txt"
+    if missing.is_file():
+        lines += [
+            "",
+            "### config.buildinfo changes",
+            "",
+            f"Not compared: downloads.openwrt.org doesn't have `{missing.read_text().strip()}` yet. "
+            "Re-run Verify once the release is published there to see whether `profiles/release.yml` "
+            "has to follow it. Until then the release's kmods repository may be missing too.",
+        ]
     diff_file = work / "config-diff.txt"
     if diff_file.is_file() and diff_file.read_text().strip():
         lines += [

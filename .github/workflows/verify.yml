@@ -4,7 +4,7 @@ name: Verify
 # a new point release (renovate.json):
 #
 # 1. When the PR moves config.yml to another release, make the feed
-#    revisions and release.yml follow it (from its feeds.buildinfo).
+#    revisions and release.yml follow it (from the tag's feeds.conf.default).
 # 2. Apply the patch series to the release like build.py does. On a release
 #    bump, commit the regenerated series (build.py --update) as well.
 #    A commit pushed here doesn't start workflows, so the run then starts
@@ -109,7 +109,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -q -m "Follow OpenWrt ${{ steps.rev.outputs.new }} in the feeds, release.yml and patches" \
-            -m "Feed revisions from the release's feeds.buildinfo, patch series regenerated on the new tag (build.py --update)."
+            -m "Feed revisions from the release tag's feeds.conf.default, patch series regenerated on the new tag (build.py --update)."
           git push origin "HEAD:refs/heads/$BRANCH"
           gh workflow run verify.yml --ref "$BRANCH"
           echo "pushed=true" >> "$GITHUB_OUTPUT"
