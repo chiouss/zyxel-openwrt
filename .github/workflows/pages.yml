@@ -1,38 +1,19 @@
 name: Pages
 
-# Write the download page from the repository's releases and deploy it to
-# GitHub Pages. Publish runs this after each release; run it by hand to
-# redeploy the page, for example after editing a release.
+# Redeploy the download page on GitHub Pages, for example after editing a
+# release. Publish deploys it after each release. The steps are in the
+# framework's pages.yml; uses: names the same commit as build/.
 
 on:
-  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  deploy:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+  pages:
     permissions:
       contents: read
       pages: write
       id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    env:
-      GH_TOKEN: ${{ github.token }}
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Write the download page
-        run: python3 .github/scripts/pages_index.py site
-
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: site
-
-      - id: deploy
-        uses: actions/deploy-pages@v5
+    uses: chiouss/zyxel-openwrt-build/.github/workflows/pages.yml@d18de0eca40e02864eef03947cde3184c7de36ac # main

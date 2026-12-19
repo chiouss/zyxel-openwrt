@@ -1,0 +1,11 @@
+# Settings of this overlay for the framework in build/ (see its README),
+# which also pins the OpenWrt release.
+
+# git am series, applied on top of the release in this order
+patch_folders:
+  - patches-25.12
+
+# The download page and the release notes
+title: Zyxel OpenWrt images
+for: Zyxel access points
+install: Flash a sysupgrade image from OpenWrt, or a factory image from the stock firmware.
