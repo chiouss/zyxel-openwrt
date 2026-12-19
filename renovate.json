@@ -8,19 +8,27 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "OpenWrt release the patch series applies to",
+      "description": "OpenWrt release the patch series applies to, once downloads.openwrt.org has it: the tag comes days earlier, and Verify needs the release's buildinfo files",
       "managerFilePatterns": ["/^config\\.yml$/"],
-      "matchStrings": ["\\nrevision:\\s*(?<currentValue>v\\S+)"],
+      "matchStrings": ["\\nrevision:\\s*v(?<currentValue>\\S+)"],
       "depNameTemplate": "openwrt/openwrt",
-      "datasourceTemplate": "github-tags",
+      "datasourceTemplate": "custom.openwrt-releases",
       "versioningTemplate": "loose"
     }
   ],
+  "customDatasources": {
+    "openwrt-releases": {
+      "defaultRegistryUrlTemplate": "https://downloads.openwrt.org/releases/",
+      "format": "html"
+    }
+  },
   "packageRules": [
     {
       "description": "Point releases of the pinned series only; moving to a new series also needs a new patch folder",
       "matchDepNames": ["openwrt/openwrt"],
-      "allowedVersions": "/^v25\\.12\\.\\d+$/",
+      "extractVersion": "^(?:.*/)?(?<version>\\d+\\.\\d+\\.\\d+(?:-rc\\d+)?)/?$",
+      "allowedVersions": "/^25\\.12\\.\\d+$/",
+      "sourceUrl": "https://github.com/openwrt/openwrt",
       "commitMessageTopic": "OpenWrt",
       "labels": ["openwrt-release"]
     },
