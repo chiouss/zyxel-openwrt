@@ -426,10 +426,10 @@ index 00000000..ab08c5bc
 +	};
 +};
 diff --git a/target/linux/mediatek/filogic/base-files/etc/board.d/02_network b/target/linux/mediatek/filogic/base-files/etc/board.d/02_network
-index b60e3062..93a5e1e2 100644
+index e5a6a32d..368dfe35 100644
 --- a/target/linux/mediatek/filogic/base-files/etc/board.d/02_network
 +++ b/target/linux/mediatek/filogic/base-files/etc/board.d/02_network
-@@ -230,6 +230,9 @@ mediatek_setup_interfaces()
+@@ -231,6 +231,9 @@ mediatek_setup_interfaces()
  	xiaomi,redmi-router-ax6000-ubootmod)
  		ucidef_set_interfaces_lan_wan "lan2 lan3 lan4" wan
  		;;
@@ -440,10 +440,10 @@ index b60e3062..93a5e1e2 100644
  		ucidef_set_interface_lan "lan1 lan2"
  		;;
 diff --git a/target/linux/mediatek/image/filogic.mk b/target/linux/mediatek/image/filogic.mk
-index b3348810..3326ac88 100644
+index 61ac4f0c..9a3a2651 100644
 --- a/target/linux/mediatek/image/filogic.mk
 +++ b/target/linux/mediatek/image/filogic.mk
-@@ -3879,6 +3879,14 @@ define Device/zyxel_nwa50ax-pro
+@@ -3892,6 +3892,14 @@ define Device/zyxel_nwa50ax-pro
  endef
  TARGET_DEVICES += zyxel_nwa50ax-pro
  

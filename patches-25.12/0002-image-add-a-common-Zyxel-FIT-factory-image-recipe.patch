@@ -25,10 +25,10 @@ Signed-off-by: Mark Chiou <chiouss@gmail.com>
  1 file changed, 23 insertions(+)
 
 diff --git a/include/image-commands.mk b/include/image-commands.mk
-index e278cf1b..0cf432bf 100644
+index 95069c80..d375e0d7 100644
 --- a/include/image-commands.mk
 +++ b/include/image-commands.mk
-@@ -863,6 +863,29 @@ define Build/zyimage
+@@ -864,6 +864,29 @@ define Build/zyimage
  	$(STAGING_DIR_HOST)/bin/zyimage $(1) $@
  endef
  

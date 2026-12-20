@@ -70,7 +70,7 @@ index 319e187f..4e9e1c93 100755
  # Create a default, fully populated DTS file
  echo "\
 diff --git a/target/linux/mediatek/image/filogic.mk b/target/linux/mediatek/image/filogic.mk
-index 16960366..2b46397b 100644
+index a1027bfc..b8500360 100644
 --- a/target/linux/mediatek/image/filogic.mk
 +++ b/target/linux/mediatek/image/filogic.mk
 @@ -119,7 +119,7 @@ endef
