@@ -34,5 +34,5 @@ jobs:
       actions: read
       pages: write
       id-token: write
-    uses: chiouss/zyxel-openwrt-build/.github/workflows/publish.yml@d18de0eca40e02864eef03947cde3184c7de36ac # main
+    uses: chiouss/zyxel-openwrt-build/.github/workflows/publish.yml@446e426ac5833965f24979d986b48036c5d91efd # main
     secrets: inherit
