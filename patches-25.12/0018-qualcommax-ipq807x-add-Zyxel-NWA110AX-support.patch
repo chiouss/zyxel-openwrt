@@ -99,10 +99,10 @@ index 46a7111c..9da821b9 100644
  	ubootenv_add_mtd "0:appsblenv" "0x0" "0x10000" "0x10000"
  	;;
 diff --git a/package/firmware/ipq-wifi/Makefile b/package/firmware/ipq-wifi/Makefile
-index d3605dd6..03df40e2 100644
+index 214c4d59..1b0c49d9 100644
 --- a/package/firmware/ipq-wifi/Makefile
 +++ b/package/firmware/ipq-wifi/Makefile
-@@ -108,6 +108,7 @@ ALLWIFIBOARDS:= \
+@@ -113,6 +113,7 @@ ALLWIFIBOARDS:= \
  	zte_mf287 \
  	zte_mf287plus \
  	zyxel_nbg7815 \
@@ -110,7 +110,7 @@ index d3605dd6..03df40e2 100644
  	zyxel_nwa210ax \
  	zyxel_scr50axe
  
-@@ -293,6 +294,7 @@ $(eval $(call generate-ipq-wifi-package,zte_mf286c,ZTE MF286C))
+@@ -303,6 +304,7 @@ $(eval $(call generate-ipq-wifi-package,zte_mf286c,ZTE MF286C))
  $(eval $(call generate-ipq-wifi-package,zte_mf287,ZTE MF287))
  $(eval $(call generate-ipq-wifi-package,zte_mf287plus,ZTE MF287Plus))
  $(eval $(call generate-ipq-wifi-package,zyxel_nbg7815,Zyxel NBG7815))

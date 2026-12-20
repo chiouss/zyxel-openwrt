@@ -141,10 +141,10 @@ index 533bdd6d..05d79da1 100644
  		[ "$status" != "selected" ] && zyxel-bootconfig-ipq --force set image0
  		;;
 diff --git a/target/linux/ipq40xx/base-files/etc/board.d/02_network b/target/linux/ipq40xx/base-files/etc/board.d/02_network
-index 46c69c12..2f3eebb5 100644
+index 36312c91..3f3328de 100644
 --- a/target/linux/ipq40xx/base-files/etc/board.d/02_network
 +++ b/target/linux/ipq40xx/base-files/etc/board.d/02_network
-@@ -145,6 +145,9 @@ ipq40xx_setup_interfaces()
+@@ -148,6 +148,9 @@ ipq40xx_setup_interfaces()
  		ucidef_set_interface_lan "lan1 lan2 lan3 lan4"
  		ucidef_set_interface "wan" device "/dev/cdc-wdm0" protocol "qmi"
  		;;
@@ -229,10 +229,10 @@ index 00000000..17d6e4cb
 +	qcom,ath10k-calibration-variant = "Zyxel-WAC500H";
 +};
 diff --git a/target/linux/ipq40xx/image/generic.mk b/target/linux/ipq40xx/image/generic.mk
-index de388b22..5bca326d 100644
+index 5e98088e..c9953b63 100644
 --- a/target/linux/ipq40xx/image/generic.mk
 +++ b/target/linux/ipq40xx/image/generic.mk
-@@ -1435,6 +1435,13 @@ define Device/zyxel_nwa1123acv3
+@@ -1440,6 +1440,13 @@ define Device/zyxel_nwa1123acv3
  endef
  TARGET_DEVICES += zyxel_nwa1123acv3
  

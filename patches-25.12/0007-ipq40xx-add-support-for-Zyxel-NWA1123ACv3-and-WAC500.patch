@@ -133,10 +133,10 @@ index 0c7c2b49..533bdd6d 100644
  		[ "$status" != "selected" ] && zyxel-bootconfig-ipq --force set image0
  		;;
 diff --git a/target/linux/ipq40xx/base-files/etc/board.d/02_network b/target/linux/ipq40xx/base-files/etc/board.d/02_network
-index 525e4d81..46c69c12 100644
+index 7e8eea36..36312c91 100644
 --- a/target/linux/ipq40xx/base-files/etc/board.d/02_network
 +++ b/target/linux/ipq40xx/base-files/etc/board.d/02_network
-@@ -64,7 +64,8 @@ ipq40xx_setup_interfaces()
+@@ -67,7 +67,8 @@ ipq40xx_setup_interfaces()
  	mikrotik,sxtsq-5-ac|\
  	netgear,ex6100v2|\
  	netgear,ex6150v2|\
@@ -540,10 +540,10 @@ index 00000000..138da8a0
 +	reset-delay-us = <2000>;
 +};
 diff --git a/target/linux/ipq40xx/image/generic.mk b/target/linux/ipq40xx/image/generic.mk
-index 4e155a3b..de388b22 100644
+index d1ce7a6f..5e98088e 100644
 --- a/target/linux/ipq40xx/image/generic.mk
 +++ b/target/linux/ipq40xx/image/generic.mk
-@@ -1414,6 +1414,27 @@ define Device/zyxel_nbg6617
+@@ -1419,6 +1419,27 @@ define Device/zyxel_nbg6617
  endef
  TARGET_DEVICES += zyxel_nbg6617
  
